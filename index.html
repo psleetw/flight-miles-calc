@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyMiles TW｜機票 CPM 試算與多卡轉點決策計算機</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-16">
+  <!-- Navbar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-500 flex items-center justify-center font-bold text-white shadow">⚖</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">SkyMiles TW｜CPM 試算與多卡轉點決策機</h1>
+          <p class="text-xs text-slate-400 hidden sm:block">輸入真實票價與哩程 → 立即算出每哩價值、刷卡或換票建議、以及最佳轉點順序</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openWalletModal()" class="text-xs sm:text-sm px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 transition font-medium flex items-center gap-1.5 cursor-pointer">
+          <span>💼 我的點數與會籍</span>
+          <span id="walletBadge" class="bg-indigo-800 text-indigo-100 text-[11px] px-1.5 py-0.5 rounded">0 哩</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Input Calculator Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">1. 輸入您查到的真實票價與哩程條件</h2>
+          <p class="text-xs text-slate-500 mt-0.5">從 Google Flights 或航空官網查到數字後填入即可，也可點右側快速帶入常見航線哩程門檻</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button onclick="applyPreset('CI','TPE→NRT 商務艙',38000,35000,2400)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">範例：東京商務(華航)</button>
+          <button onclick="applyPreset('BR','TPE→CTS 商務艙',48000,40000,2600)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">範例：札幌商務(長榮)</button>
+          <button onclick="applyPreset('CX','TPE→HKG 經濟艙',7500,12500,2100)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">範例：香港經濟(亞萬)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">目標兌換航空</label>
+          <select id="airline" onchange="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white font-medium">
+            <option value="CI">中華航空 (華夏哩程)</option>
+            <option value="BR">長榮航空 (無限萬哩遊)</option>
+            <option value="CX">國泰航空 (亞洲萬里通)</option>
+            <option value="JX">星宇航空 (COSMILE)</option>
+            <option value="SQ">新加坡航空 (KrisFlyer)</option>
+            <option value="JL">日本航空 (JAL)</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">航線 / 方案備註（選填）</label>
+          <input id="routeNote" type="text" value="TPE → NRT 商務艙" placeholder="例：TPE → CTS 商務艙" oninput="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white" />
+        </div>
+
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">同行人數</label>
+          <select id="passengers" onchange="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+            <option value="1">1 位</option>
+            <option value="2" selected>2 位</option>
+            <option value="3">3 位</option>
+            <option value="4">4 位</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-4">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">小樹點兌換規則基準</label>
+          <select id="cathayRule" onchange="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+            <option value="2026" selected>2026 現行（長榮/亞萬 360點｜華航 840點）</option>
+            <option value="2027">2027 新制（長榮 380點｜亞萬 390點｜華航 1000點）</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-4">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">查到的現金含稅票價（每人 TWD）</label>
+          <input id="cashPrice" type="number" min="0" step="100" value="38000" oninput="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900 bg-white tabular-nums" />
+        </div>
+
+        <div class="lg:col-span-4">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">兌換所需哩程（每人 哩）</label>
+          <input id="milesReq" type="number" min="1" step="500" value="35000" oninput="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-sky-700 bg-white tabular-nums" />
+        </div>
+
+        <div class="lg:col-span-4">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">哩程開票稅金（每人 TWD）</label>
+          <input id="awardTax" type="number" min="0" step="50" value="2400" oninput="calculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900 bg-white tabular-nums" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div id="statusPerkBanner" class="text-xs text-slate-600"></div>
+        <button onclick="saveScenario()" class="text-xs px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium transition cursor-pointer">
+          ＋ 加入下方方案比較表
+        </button>
+      </div>
+    </section>
+
+    <!-- Decision & CPM Output -->
+    <section id="decisionHero" class="rounded-2xl p-6 shadow-md border"></section>
+
+    <!-- Two-Column Breakdown: Card Transfer Plan + Rate Ranking -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Optimal Transfer Plan -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900">2. 最佳轉點拆解方案（依您現有點數自動分配）</h3>
+          <button onclick="openWalletModal()" class="text-xs text-indigo-600 hover:underline font-medium cursor-pointer">調整我的點數餘額</button>
+        </div>
+        <div id="transferPlanBody" class="space-y-3"></div>
+      </div>
+
+      <!-- Bank Conversion Efficiency Ranking for Selected Airline -->
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900">3. 各卡轉入該航空效率排行</h3>
+          <p class="text-xs text-slate-500 mt-0.5">優先動用「每 1 點能換到最多哩」的卡片點數</p>
+        </div>
+        <div id="rateRankingBody" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- Saved Scenarios Comparison Table -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">4. 方案並排比較表（把查到的不同航線／艙等存進來比）</h3>
+          <p class="text-xs text-slate-500 mt-0.5">自動依每哩價值（CPM）由高到低排序</p>
+        </div>
+        <button onclick="clearScenarios()" class="text-xs text-rose-600 hover:underline cursor-pointer">清空比較表</button>
+      </div>
+      <div id="scenariosBody"></div>
+    </section>
+  </main>
+
+  <!-- Wallet Modal -->
+  <div id="walletModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">💼 我的里程、信用卡點數與航空會籍</h3>
+        <button onclick="closeWalletModal()" class="text-slate-400 hover:text-slate-600 text-xl cursor-pointer">&times;</button>
+      </div>
+      <div class="overflow-y-auto space-y-4 pr-1">
+        <p class="text-xs text-slate-500">資料僅儲存於您的瀏覽器本機（`localStorage`），不會上傳到任何伺服器。</p>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">💳 信用卡可轉點數池</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-indigo-900 mb-1">匯豐旅人無限卡（旅遊積分）</label>
+              <input id="w_hsbc" type="number" min="0" step="500" class="w-full rounded-lg border border-indigo-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-indigo-700 mt-1">1:1 轉華航 / 長榮 / 亞萬 / 新航</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-amber-900 mb-1">匯豐 LIVE+ 卡（現金積點）</label>
+              <input id="w_hsbcLive" type="number" min="0" step="500" class="w-full rounded-lg border border-amber-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-amber-800 mt-1">1 點＝2 哩（華航 / 長榮 / 亞萬）</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-emerald-900 mb-1">國泰世華 小樹點（信用卡）</label>
+              <input id="w_cathayTree" type="number" min="0" step="500" class="w-full rounded-lg border border-emerald-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-emerald-800 mt-1">長榮/亞萬 360:1000；華航 840:1000；日航 480:1000</div>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-rose-900 mb-1">台新 Point（信用卡）</label>
+              <input id="w_taishin" type="number" min="0" step="500" class="w-full rounded-lg border border-rose-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-rose-800 mt-1">華航 11:14；長榮 11:13；亞萬 10:18</div>
+            </div>
+            <div class="sm:col-span-2 bg-teal-50 border border-teal-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-teal-900 mb-1">玉山 e point（Unicard 等）</label>
+              <input id="w_esun" type="number" min="0" step="200" class="w-full rounded-lg border border-teal-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-teal-800 mt-1">長榮/亞萬 200:300（1:1.5）；華航 200:180（1:0.9）</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">✈ 航空帳戶現有哩程 & 會籍</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">中華航空（華夏哩程）</label>
+              <input id="w_CI" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">長榮航空（無限萬哩遊）</label>
+              <input id="w_BR" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">國泰（亞洲萬里通）</label>
+              <input id="w_CX" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">星宇（COSMILE）</label>
+              <input id="w_JX" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">新航（KrisFlyer）</label>
+              <input id="w_SQ" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">日航（JAL）</label>
+              <input id="w_JL" type="number" min="0" step="1000" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-blue-900 bg-blue-50 border border-blue-200 px-3 py-2.5 rounded-xl cursor-pointer">
+              <input id="w_ciGold" type="checkbox" class="rounded text-blue-600" />
+              <span>🏅 華航金卡會籍（貴賓室＋優先行李＋天合聯盟權益）</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-2.5 rounded-xl cursor-pointer">
+              <input id="w_brMedicalElite" type="checkbox" class="rounded text-emerald-600" />
+              <span>🩺 長榮空中仁醫 ＋ 菁英卡資格（優先禮遇＋星空聯盟權益）</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeWalletModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 cursor-pointer">取消</button>
+        <button onclick="saveWalletForm()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer">儲存並重新計算</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AIRLINE_NAMES = {
+      CI: "中華航空 (華夏哩程)",
+      BR: "長榮航空 (無限萬哩遊)",
+      CX: "國泰航空 (亞洲萬里通)",
+      JX: "星宇航空 (COSMILE)",
+      SQ: "新加坡航空 (KrisFlyer)",
+      JL: "日本航空 (JAL)"
+    };
+
+    const WALLET_KEY = "skymiles_tw_wallet_v2";
+    const SCENARIO_KEY = "skymiles_tw_scenarios_v1";
+    const DEFAULT_WALLET = {
+      hsbc: 50000,
+      hsbcLive: 3000,
+      cathayTree: 12000,
+      taishin: 8000,
+      esun: 6000,
+      CI: 35000,
+      BR: 25000,
+      CX: 15000,
+      JX: 0,
+      SQ: 0,
+      JL: 0,
+      ciGold: true,
+      brMedicalElite: true
+    };
+
+    function getWallet() {
+      try {
+        const raw = localStorage.getItem(WALLET_KEY);
+        return raw ? { ...DEFAULT_WALLET, ...JSON.parse(raw) } : { ...DEFAULT_WALLET };
+      } catch {
+        return { ...DEFAULT_WALLET };
+      }
+    }
+    function saveWalletData(w) {
+      localStorage.setItem(WALLET_KEY, JSON.stringify(w));
+      updateWalletBadge();
+    }
+    function updateWalletBadge() {
+      const w = getWallet();
+      const total = (w.hsbc || 0) + (w.hsbcLive || 0) * 2 + Math.round((w.cathayTree || 0) * (1000 / 360)) +
+        Math.round((w.taishin || 0) * (14 / 11)) + Math.round((w.esun || 0) * 1.5) +
+        (w.CI || 0) + (w.BR || 0) + (w.CX || 0) + (w.JX || 0) + (w.SQ || 0) + (w.JL || 0);
+      document.getElementById("walletBadge").textContent = "約 " + Number(total).toLocaleString("zh-TW") + " 哩";
+    }
+
+    function getConversionPaths(airline, cathayRule) {
+      const is2027 = cathayRule === "2027";
+      const map = {
+        CI: [
+          { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
+          { key: "taishin", label: "台新 Point (信用卡)", ratio: 14 / 11, note: "11 點 → 14 哩 (1.27x)" },
+          { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1.0 : 1000 / 840, note: is2027 ? "1,000 點 → 1,000 哩 (2027新制)" : "840 點 → 1,000 哩 (1.19x)" },
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" },
+          { key: "esun", label: "玉山 e point", ratio: 180 / 200, note: "200 點 → 180 哩 (0.90x)" }
+        ],
+        BR: [
+          { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1000 / 380 : 1000 / 360, note: is2027 ? "380 點 → 1,000 哩 (2.63x)" : "360 點 → 1,000 哩 (2.78x)" },
+          { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
+          { key: "esun", label: "玉山 e point", ratio: 300 / 200, note: "200 點 → 300 哩 (1.50x)" },
+          { key: "taishin", label: "台新 Point (信用卡)", ratio: 13 / 11, note: "11 點 → 13 哩 (1.18x)" },
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+        ],
+        CX: [
+          { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1000 / 390 : 1000 / 360, note: is2027 ? "390 點 → 1,000 哩 (2.56x)" : "360 點 → 1,000 哩 (2.78x)" },
+          { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
+          { key: "taishin", label: "台新 Point (信用卡)", ratio: 18 / 10, note: "10 點 → 18 哩 (1.80x)" },
+          { key: "esun", label: "玉山 e point", ratio: 300 / 200, note: "200 點 → 300 哩 (1.50x)" },
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+        ],
+        SQ: [
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+        ],
+        JL: [
+          { key: "cathayTree", label: "國泰世華 小樹點", ratio: 1000 / 480, note: "480 點 → 1,000 哩 (2.08x)" }
+        ],
+        JX: []
+      };
+      return (map[airline] || []).sort((a, b) => b.ratio - a.ratio);
+    }
+
+    function formatTWD(n) {
+      return "NT$" + Number(n || 0).toLocaleString("zh-TW");
+    }
+    function formatMiles(n) {
+      return Number(n || 0).toLocaleString("zh-TW") + " 哩";
+    }
+
+    function applyPreset(airline, note, cash, miles, tax) {
+      document.getElementById("airline").value = airline;
+      document.getElementById("routeNote").value = note;
+      document.getElementById("cashPrice").value = cash;
+      document.getElementById("milesReq").value = miles;
+      document.getElementById("awardTax").value = tax;
+      calculate();
+    }
+
+    function computeState() {
+      const airline = document.getElementById("airline").value;
+      const routeNote = document.getElementById("routeNote").value.trim() || AIRLINE_NAMES[airline];
+      const pax = parseInt(document.getElementById("passengers").value, 10) || 1;
+      const cathayRule = document.getElementById("cathayRule").value;
+      const cashPrice = Math.max(0, parseFloat(document.getElementById("cashPrice").value) || 0);
+      const milesReq = Math.max(1, parseFloat(document.getElementById("milesReq").value) || 1);
+      const awardTax = Math.max(0, parseFloat(document.getElementById("awardTax").value) || 0);
+
+      const netCashSavedPerPax = Math.max(0, cashPrice - awardTax);
+      const cpm = Number((netCashSavedPerPax / milesReq).toFixed(2));
+      const totalCashAll = cashPrice * pax;
+      const totalMilesAll = milesReq * pax;
+      const totalTaxAll = awardTax * pax;
+
+      const wallet = getWallet();
+      const ownMiles = wallet[airline] || 0;
+      const paths = getConversionPaths(airline, cathayRule);
+
+      let remaining = Math.max(0, totalMilesAll - ownMiles);
+      const steps = [];
+      for (const p of paths) {
+        if (remaining <= 0) break;
+        const ptsAvail = wallet[p.key] || 0;
+        if (ptsAvail <= 0) continue;
+        const maxMiles = Math.floor(ptsAvail * p.ratio);
+        if (maxMiles <= 0) continue;
+        const gained = Math.min(remaining, maxMiles);
+        const usedPts = Math.ceil(gained / p.ratio);
+        steps.push({ ...p, usedPts, gained, ptsAvail });
+        remaining -= gained;
+      }
+
+      return {
+        airline,
+        routeNote,
+        pax,
+        cathayRule,
+        cashPrice,
+        milesReq,
+        awardTax,
+        cpm,
+        totalCashAll,
+        totalMilesAll,
+        totalTaxAll,
+        ownMiles,
+        usedOwn: Math.min(ownMiles, totalMilesAll),
+        steps,
+        shortfall: remaining,
+        paths,
+        wallet
+      };
+    }
+
+    function calculate() {
+      const s = computeState();
+
+      // Status perk banner
+      const perkEl = document.getElementById("statusPerkBanner");
+      const perks = [];
+      if (s.airline === "CI" && s.wallet.ciGold) perks.push("🏅 您持有華航金卡：搭華航／天合聯盟享貴賓室與優先行李");
+      if (s.airline === "BR" && s.wallet.brMedicalElite) perks.push("🩺 您具長榮空中仁醫／菁英卡資格：享長榮優先禮遇與星空聯盟權益");
+      if (s.airline === "JX") perks.push("ℹ 星宇航空目前無配合上述銀行點數轉入，需使用 COSMILE 現有哩程或刷現金購票");
+      perkEl.innerHTML = perks.length ? `<span class="font-medium text-indigo-800">${perks.join(" ｜ ")}</span>` : "提示：切換上方目標航空即可比較不同轉點效率";
+
+      // Decision Hero
+      let verdictTitle = "";
+      let verdictBadge = "";
+      let heroClass = "";
+      if (s.cpm >= 0.6) {
+        verdictTitle = "極推薦用哩程換票！";
+        verdictBadge = "高價值區間 (≥ NT$0.60/哩)";
+        heroClass = "bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white border-emerald-700";
+      } else if (s.cpm >= 0.4) {
+        verdictTitle = "哩程兌換合理，可依點數狀況決定";
+        verdictBadge = "標準價值區間 (NT$0.40–0.59/哩)";
+        heroClass = "bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white border-sky-800";
+      } else {
+        verdictTitle = "建議直接刷卡買現金票，點數留著換高價值航線！";
+        verdictBadge = "低價值區間 (< NT$0.40/哩)";
+        heroClass = "bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white border-amber-800";
+      }
+
+      const enoughTxt = s.shortfall === 0
+        ? `<span class="text-emerald-300 font-bold">✔ 您的現有哩程＋信用卡點數足夠兌換 ${s.pax} 人</span>`
+        : `<span class="text-amber-300 font-bold">⚠ 跨卡全轉後仍差 ${formatMiles(s.shortfall)}</span>`;
+
+      document.getElementById("decisionHero").className = `rounded-2xl p-6 shadow-md border ${heroClass}`;
+      document.getElementById("decisionHero").innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7 space-y-2">
+            <div class="inline-flex items-center gap-2 text-xs px-2.5 py-1 rounded-full bg-white/10 text-amber-200 font-semibold">
+              <span>${verdictBadge}</span>
+              <span>·</span>
+              <span>${s.routeNote}</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${verdictTitle}</h2>
+            <p class="text-sm text-slate-200">
+              用 ${formatMiles(s.totalMilesAll)} ＋ 稅金 ${formatTWD(s.totalTaxAll)}，可省下 ${formatTWD(s.totalCashAll)} 現金票價（淨省 ${formatTWD(s.totalCashAll - s.totalTaxAll)}）。
+            </p>
+            <div class="text-xs pt-1">${enoughTxt}</div>
+          </div>
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+            <div class="bg-white/10 rounded-xl p-4 border border-white/10">
+              <div class="text-xs text-slate-300">每哩發揮價值 (CPM)</div>
+              <div class="text-3xl font-black text-sky-300 tabular-nums mt-1">NT$${s.cpm}</div>
+              <div class="text-[11px] text-slate-300 mt-1">(現金－稅金) ÷ 哩程</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-4 border border-white/10">
+              <div class="text-xs text-slate-300">${s.pax} 人所需總哩程</div>
+              <div class="text-2xl font-extrabold text-white tabular-nums mt-1">${formatMiles(s.totalMilesAll)}</div>
+              <div class="text-[11px] text-slate-300 mt-1">總稅金：${formatTWD(s.totalTaxAll)}</div>
+            </div>
+          </div>
+        </div>`;
+
+      // Transfer Plan Body
+      const planEl = document.getElementById("transferPlanBody");
+      const rows = [];
+      rows.push(`
+        <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <div class="text-sm font-bold text-slate-900">步驟 1｜先扣「${AIRLINE_NAMES[s.airline]}」現有哩程</div>
+            <div class="text-xs text-slate-500">帳戶餘額：${formatMiles(s.ownMiles)}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-sm font-extrabold text-slate-900 tabular-nums">使用 ${formatMiles(s.usedOwn)}</div>
+          </div>
+        </div>`);
+
+      s.steps.forEach((st, idx) => {
+        rows.push(`
+          <div class="flex items-center justify-between p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <div>
+              <div class="text-sm font-bold text-indigo-950">步驟 ${idx + 2}｜從「${st.label}」轉點</div>
+              <div class="text-xs text-indigo-700">${st.note} · 目前餘額 ${Number(st.ptsAvail).toLocaleString("zh-TW")} 點</div>
+            </div>
+            <div class="text-right">
+              <div class="text-sm font-extrabold text-indigo-700 tabular-nums">轉出 ${Number(st.usedPts).toLocaleString("zh-TW")} 點</div>
+              <div class="text-xs text-indigo-900 tabular-nums">→ 換得 ${formatMiles(st.gained)}</div>
+            </div>
+          </div>`);
+      });
+
+      if (s.shortfall > 0) {
+        const hsbcSpend = s.shortfall * 10; // 旅人無限卡海外 10 元/哩
+        rows.push(`
+          <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+            <div class="font-bold text-sm">✖ 尚差 ${formatMiles(s.shortfall)}</div>
+            <div>若以匯豐旅人無限卡海外消費（10元/哩）補齊，約需消費 ${formatTWD(hsbcSpend)}；或可先調整人數為 1 人／改買現金票。</div>
+          </div>`);
+      } else if (s.totalMilesAll > s.usedOwn && s.steps.length > 0) {
+        rows.push(`
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
+            ✔ 照以上順序轉點即可湊齊 ${formatMiles(s.totalMilesAll)}，建議預留 3–14 個工作天入帳（華航／亞萬入帳較慢）。
+          </div>`);
+      }
+      planEl.innerHTML = rows.join("");
+
+      // Rate Ranking Body
+      const rankEl = document.getElementById("rateRankingBody");
+      if (!s.paths.length) {
+        rankEl.innerHTML = '<div class="text-sm text-slate-500 py-6 text-center">此航空目前無對應合作銀行轉點路徑，僅能使用該航空自有哩程。</div>';
+      } else {
+        rankEl.innerHTML = s.paths.map((p, i) => {
+          const bal = s.wallet[p.key] || 0;
+          const maxM = Math.floor(bal * p.ratio);
+          return `
+            <div class="p-3 rounded-xl border ${i === 0 ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 bg-white"} flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold px-1.5 py-0.5 rounded ${i === 0 ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}">#${i + 1}</span>
+                  <span class="text-sm font-bold text-slate-900">${p.label}</span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">${p.note}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-semibold text-slate-800 tabular-nums">有 ${Number(bal).toLocaleString("zh-TW")} 點</div>
+                <div class="text-[11px] text-sky-700 tabular-nums">可換 ${formatMiles(maxM)}</div>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      renderScenarios();
+    }
+
+    // Scenarios Comparison
+    function getScenarios() {
+      try { return JSON.parse(localStorage.getItem(SCENARIO_KEY) || "[]"); } catch { return []; }
+    }
+    function saveScenario() {
+      const s = computeState();
+      const list = getScenarios();
+      const transferTxt = s.shortfall > 0
+        ? `差 ${formatMiles(s.shortfall)}`
+        : (s.steps.length ? s.steps.map((x) => `${x.label} ${Number(x.usedPts).toLocaleString("zh-TW")}點`).join("＋") : "現有哩程足夠");
+      list.push({
+        id: String(Date.now()),
+        airline: s.airline,
+        routeNote: s.routeNote,
+        pax: s.pax,
+        cashPrice: s.cashPrice,
+        milesReq: s.milesReq,
+        awardTax: s.awardTax,
+        cpm: s.cpm,
+        transferTxt
+      });
+      localStorage.setItem(SCENARIO_KEY, JSON.stringify(list.slice(-15)));
+      renderScenarios();
+    }
+    function deleteScenario(id) {
+      localStorage.setItem(SCENARIO_KEY, JSON.stringify(getScenarios().filter((x) => x.id !== id)));
+      renderScenarios();
+    }
+    function clearScenarios() {
+      localStorage.removeItem(SCENARIO_KEY);
+      renderScenarios();
+    }
+    function renderScenarios() {
+      const list = getScenarios().sort((a, b) => b.cpm - a.cpm);
+      const el = document.getElementById("scenariosBody");
+      if (!list.length) {
+        el.innerHTML = '<div class="text-sm text-slate-500 py-6 text-center">尚未儲存任何方案。輸入一組票價與哩程後，點擊「＋ 加入下方方案比較表」即可並排比較。</div>';
+        return;
+      }
+      el.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2 pr-3">方案 / 航空</th>
+                <th class="py-2 px-3">人數</th>
+                <th class="py-2 px-3">現金價(每人)</th>
+                <th class="py-2 px-3">所需哩程＋稅金</th>
+                <th class="py-2 px-3">CPM</th>
+                <th class="py-2 px-3">轉點建議</th>
+                <th class="py-2 pl-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${list.map((item) => `
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold text-slate-900">${item.routeNote} <span class="text-xs text-slate-400">(${item.airline})</span></td>
+                  <td class="py-2.5 px-3">${item.pax} 位</td>
+                  <td class="py-2.5 px-3 tabular-nums">${formatTWD(item.cashPrice)}</td>
+                  <td class="py-2.5 px-3 tabular-nums">${formatMiles(item.milesReq)} ＋ ${formatTWD(item.awardTax)}</td>
+                  <td class="py-2.5 px-3 font-bold tabular-nums ${item.cpm >= 0.6 ? "text-emerald-700" : (item.cpm >= 0.4 ? "text-sky-700" : "text-slate-500")}">NT$${item.cpm}</td>
+                  <td class="py-2.5 px-3 text-xs text-indigo-700">${item.transferTxt}</td>
+                  <td class="py-2.5 pl-3 text-right"><button onclick="deleteScenario('${item.id}')" class="text-xs text-rose-600 hover:underline cursor-pointer">刪除</button></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    // Wallet Modal
+    function openWalletModal() {
+      const w = getWallet();
+      document.getElementById("w_hsbc").value = w.hsbc || 0;
+      document.getElementById("w_hsbcLive").value = w.hsbcLive || 0;
+      document.getElementById("w_cathayTree").value = w.cathayTree || 0;
+      document.getElementById("w_taishin").value = w.taishin || 0;
+      document.getElementById("w_esun").value = w.esun || 0;
+      document.getElementById("w_CI").value = w.CI || 0;
+      document.getElementById("w_BR").value = w.BR || 0;
+      document.getElementById("w_CX").value = w.CX || 0;
+      document.getElementById("w_JX").value = w.JX || 0;
+      document.getElementById("w_SQ").value = w.SQ || 0;
+      document.getElementById("w_JL").value = w.JL || 0;
+      document.getElementById("w_ciGold").checked = !!w.ciGold;
+      document.getElementById("w_brMedicalElite").checked = !!w.brMedicalElite;
+      document.getElementById("walletModal").classList.remove("hidden");
+    }
+    function closeWalletModal() {
+      document.getElementById("walletModal").classList.add("hidden");
+    }
+    function saveWalletForm() {
+      const w = {
+        hsbc: parseInt(document.getElementById("w_hsbc").value, 10) || 0,
+        hsbcLive: parseInt(document.getElementById("w_hsbcLive").value, 10) || 0,
+        cathayTree: parseInt(document.getElementById("w_cathayTree").value, 10) || 0,
+        taishin: parseInt(document.getElementById("w_taishin").value, 10) || 0,
+        esun: parseInt(document.getElementById("w_esun").value, 10) || 0,
+        CI: parseInt(document.getElementById("w_CI").value, 10) || 0,
+        BR: parseInt(document.getElementById("w_BR").value, 10) || 0,
+        CX: parseInt(document.getElementById("w_CX").value, 10) || 0,
+        JX: parseInt(document.getElementById("w_JX").value, 10) || 0,
+        SQ: parseInt(document.getElementById("w_SQ").value, 10) || 0,
+        JL: parseInt(document.getElementById("w_JL").value, 10) || 0,
+        ciGold: document.getElementById("w_ciGold").checked,
+        brMedicalElite: document.getElementById("w_brMedicalElite").checked
+      };
+      saveWalletData(w);
+      closeWalletModal();
+      calculate();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateWalletBadge();
+      calculate();
+    });
+  </script>
+</body>
+</html>
