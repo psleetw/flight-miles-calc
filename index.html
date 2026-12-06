@@ -225,10 +225,20 @@
               <input id="w_taishin" type="number" min="0" step="500" class="w-full rounded-lg border border-rose-200 px-3 py-1.5 text-sm bg-white" />
               <div class="text-[11px] text-rose-800 mt-1">華航 11:14；長榮 11:13；亞萬 10:18</div>
             </div>
-            <div class="sm:col-span-2 bg-teal-50 border border-teal-200 rounded-xl p-3">
+            <div class="bg-teal-50 border border-teal-200 rounded-xl p-3">
               <label class="block text-xs font-bold text-teal-900 mb-1">玉山 e point（Unicard 等）</label>
               <input id="w_esun" type="number" min="0" step="200" class="w-full rounded-lg border border-teal-200 px-3 py-1.5 text-sm bg-white" />
-              <div class="text-[11px] text-teal-800 mt-1">長榮/亞萬 200:300（1:1.5）；華航 200:180（1:0.9）</div>
+              <div class="text-[11px] text-teal-800 mt-1">長榮/亞萬 200:300（1.5x）；華航 200:180（0.9x）</div>
+            </div>
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-sky-900 mb-1">星展 飛行積金（飛行卡系列）</label>
+              <input id="w_dbsFly" type="number" min="0" step="1000" class="w-full rounded-lg border border-sky-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-sky-800 mt-1">長榮/亞萬/新航 1:1；華航 2:1</div>
+            </div>
+            <div class="sm:col-span-2 bg-cyan-50 border border-cyan-200 rounded-xl p-3">
+              <label class="block text-xs font-bold text-cyan-900 mb-1">星展 現金積點／現金紅利（eco 永續卡等）</label>
+              <input id="w_dbsCash" type="number" min="0" step="100" class="w-full rounded-lg border border-cyan-200 px-3 py-1.5 text-sm bg-white" />
+              <div class="text-[11px] text-cyan-800 mt-1">1 點換 2 哩長榮/亞萬（2.0x）；9 點換 10 哩華航（1.11x）</div>
             </div>
           </div>
         </div>
@@ -300,6 +310,8 @@
       cathayTree: 12000,
       taishin: 8000,
       esun: 6000,
+      dbsFly: 0,
+      dbsCash: 0,
       CI: 35000,
       BR: 25000,
       CX: 15000,
@@ -326,6 +338,7 @@
       const w = getWallet();
       const total = (w.hsbc || 0) + (w.hsbcLive || 0) * 2 + Math.round((w.cathayTree || 0) * (1000 / 360)) +
         Math.round((w.taishin || 0) * (14 / 11)) + Math.round((w.esun || 0) * 1.5) +
+        (w.dbsFly || 0) + (w.dbsCash || 0) * 2 +
         (w.CI || 0) + (w.BR || 0) + (w.CX || 0) + (w.JX || 0) + (w.SQ || 0) + (w.JL || 0);
       document.getElementById("walletBadge").textContent = "約 " + Number(total).toLocaleString("zh-TW") + " 哩";
     }
@@ -337,25 +350,32 @@
           { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
           { key: "taishin", label: "台新 Point (信用卡)", ratio: 14 / 11, note: "11 點 → 14 哩 (1.27x)" },
           { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1.0 : 1000 / 840, note: is2027 ? "1,000 點 → 1,000 哩 (2027新制)" : "840 點 → 1,000 哩 (1.19x)" },
+          { key: "dbsCash", label: "星展 現金積點", ratio: 10 / 9, note: "9 點 → 10 哩 (1.11x)" },
           { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" },
-          { key: "esun", label: "玉山 e point", ratio: 180 / 200, note: "200 點 → 180 哩 (0.90x)" }
+          { key: "esun", label: "玉山 e point", ratio: 180 / 200, note: "200 點 → 180 哩 (0.90x)" },
+          { key: "dbsFly", label: "星展 飛行積金", ratio: 0.5, note: "2 點 → 1 哩 (0.50x)" }
         ],
         BR: [
           { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1000 / 380 : 1000 / 360, note: is2027 ? "380 點 → 1,000 哩 (2.63x)" : "360 點 → 1,000 哩 (2.78x)" },
           { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
+          { key: "dbsCash", label: "星展 現金積點", ratio: 2.0, note: "1 點 → 2 哩 (2.00x)" },
           { key: "esun", label: "玉山 e point", ratio: 300 / 200, note: "200 點 → 300 哩 (1.50x)" },
           { key: "taishin", label: "台新 Point (信用卡)", ratio: 13 / 11, note: "11 點 → 13 哩 (1.18x)" },
-          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" },
+          { key: "dbsFly", label: "星展 飛行積金", ratio: 1.0, note: "1 點 → 1 哩" }
         ],
         CX: [
           { key: "cathayTree", label: "國泰世華 小樹點", ratio: is2027 ? 1000 / 390 : 1000 / 360, note: is2027 ? "390 點 → 1,000 哩 (2.56x)" : "360 點 → 1,000 哩 (2.78x)" },
           { key: "hsbcLive", label: "匯豐 LIVE+ 現金積點", ratio: 2.0, note: "1 點 → 2 哩" },
+          { key: "dbsCash", label: "星展 現金積點", ratio: 2.0, note: "1 點 → 2 哩 (2.00x)" },
           { key: "taishin", label: "台新 Point (信用卡)", ratio: 18 / 10, note: "10 點 → 18 哩 (1.80x)" },
           { key: "esun", label: "玉山 e point", ratio: 300 / 200, note: "200 點 → 300 哩 (1.50x)" },
-          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" },
+          { key: "dbsFly", label: "星展 飛行積金", ratio: 1.0, note: "1 點 → 1 哩" }
         ],
         SQ: [
-          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" }
+          { key: "hsbc", label: "匯豐旅人無限卡", ratio: 1.0, note: "1 點 → 1 哩" },
+          { key: "dbsFly", label: "星展 飛行積金", ratio: 1.0, note: "1 點 → 1 哩" }
         ],
         JL: [
           { key: "cathayTree", label: "國泰世華 小樹點", ratio: 1000 / 480, note: "480 點 → 1,000 哩 (2.08x)" }
@@ -645,6 +665,8 @@
       document.getElementById("w_cathayTree").value = w.cathayTree || 0;
       document.getElementById("w_taishin").value = w.taishin || 0;
       document.getElementById("w_esun").value = w.esun || 0;
+      document.getElementById("w_dbsFly").value = w.dbsFly || 0;
+      document.getElementById("w_dbsCash").value = w.dbsCash || 0;
       document.getElementById("w_CI").value = w.CI || 0;
       document.getElementById("w_BR").value = w.BR || 0;
       document.getElementById("w_CX").value = w.CX || 0;
@@ -665,6 +687,8 @@
         cathayTree: parseInt(document.getElementById("w_cathayTree").value, 10) || 0,
         taishin: parseInt(document.getElementById("w_taishin").value, 10) || 0,
         esun: parseInt(document.getElementById("w_esun").value, 10) || 0,
+        dbsFly: parseInt(document.getElementById("w_dbsFly").value, 10) || 0,
+        dbsCash: parseInt(document.getElementById("w_dbsCash").value, 10) || 0,
         CI: parseInt(document.getElementById("w_CI").value, 10) || 0,
         BR: parseInt(document.getElementById("w_BR").value, 10) || 0,
         CX: parseInt(document.getElementById("w_CX").value, 10) || 0,
